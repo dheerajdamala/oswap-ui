@@ -10,8 +10,10 @@ dist-ssr/
 # Netlify local state
 .netlify/
 
-# Blender auto-backup files
+# Blender auto-backup & Python bytecode
 *.blend1
+__pycache__/
+*.pyc
 
 # OS / Editor artifacts
 .DS_Store
