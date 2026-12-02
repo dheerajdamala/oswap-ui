@@ -1,0 +1,165 @@
+import type { TimelineEvent } from '../types';
+
+export const SQL_INJECTION_TIMELINE: TimelineEvent[] = [
+  // Normal Login
+  {
+    id: 'sqli-normal-1',
+    actionId: 'normal-login',
+    timestampSec: 0.0,
+    endTimestampSec: 2.0,
+    title: 'Client Sends Username "alice"',
+    caption: 'Client_User submits username="alice" through WAF_Filter to Web_API_Server.',
+    highlightObjects: ['Client_User', 'WAF_Filter', 'Data_Packet'],
+    httpRequest: {
+      method: 'POST',
+      endpoint: '/api/login',
+      actor: 'Alice',
+      sessionUser: 'username="alice"',
+      status: '200 OK',
+      statusTone: 'ok',
+    },
+  },
+  {
+    id: 'sqli-normal-2',
+    actionId: 'normal-login',
+    timestampSec: 2.0,
+    endTimestampSec: 4.5,
+    title: 'Query Constructed & Parsed',
+    caption: "SQL_Parser_Engine evaluates WHERE username = 'alice' as a single literal match.",
+    highlightObjects: ['SQL_Query_Builder', 'SQL_Parser_Engine'],
+  },
+  {
+    id: 'sqli-normal-3',
+    actionId: 'normal-login',
+    timestampSec: 4.5,
+    endTimestampSec: 7.5,
+    title: 'Single Row Returned',
+    caption: 'Database_Engine extracts only Row_Alice and returns it cleanly.',
+    highlightObjects: ['Database_Engine', 'Client_User'],
+  },
+
+  // SQL Injection Attack
+  {
+    id: 'sqli-attack-1',
+    actionId: 'launch-sqli',
+    timestampSec: 0.0,
+    endTimestampSec: 2.2,
+    title: "Attacker Sends ' OR '1'='1' --",
+    caption: 'Attacker sends SQL metacharacters inside the username field; WAF passes standard HTTP POST.',
+    highlightObjects: ['Attacker', 'WAF_Filter', 'Data_Packet'],
+    httpRequest: {
+      method: 'POST',
+      endpoint: '/api/login',
+      actor: 'Attacker',
+      sessionUser: "username=\"' OR '1'='1' --\"",
+      status: 'PAYLOAD SENT',
+      statusTone: 'warn',
+    },
+  },
+  {
+    id: 'sqli-attack-2',
+    actionId: 'launch-sqli',
+    timestampSec: 2.2,
+    endTimestampSec: 4.6,
+    title: 'String Concatenation Breaks Quote Boundary',
+    caption:
+      'SQL_Query_Builder concatenates raw input into the SQL string, allowing single-quote breakout.',
+    highlightObjects: ['Web_API_Server', 'SQL_Query_Builder'],
+  },
+  {
+    id: 'sqli-attack-3',
+    actionId: 'launch-sqli',
+    timestampSec: 4.6,
+    endTimestampSec: 7.5,
+    title: 'SQL Parser Executes Tautology (1=1)',
+    caption:
+      'SQL_Parser_Engine parses OR 1=1 as executable logic and comments out the password check with --.',
+    highlightObjects: ['SQL_Parser_Engine', 'Database_Engine'],
+  },
+
+  // Dump Impact
+  {
+    id: 'sqli-dump-1',
+    actionId: 'show-db-dump',
+    timestampSec: 0.0,
+    endTimestampSec: 3.0,
+    title: 'Full Table Scan Triggered',
+    caption: 'Because 1=1 is true for every row, Database_Engine extracts Alice, Bob, and Admin rows.',
+    highlightObjects: ['Database_Engine'],
+  },
+  {
+    id: 'sqli-dump-2',
+    actionId: 'show-db-dump',
+    timestampSec: 3.0,
+    endTimestampSec: 7.5,
+    title: 'Mass Credential Exfiltration',
+    caption: 'Extracted table rows travel back to Attacker, triggering a full data-dump breach alert.',
+    highlightObjects: ['SQL_Parser_Engine', 'Web_API_Server', 'Attacker'],
+    httpRequest: {
+      method: 'POST',
+      endpoint: '/api/login',
+      actor: 'Attacker',
+      sessionUser: 'BYPASSED AS ADMIN',
+      status: '200 OK (DUMPED)',
+      statusTone: 'danger',
+      bodyPreview: '[{"user":"alice"},{"user":"bob"},{"user":"admin","role":"superadmin"}]',
+    },
+  },
+
+  // Parameterized Fix
+  {
+    id: 'sqli-fix-1',
+    actionId: 'fix-parameterized',
+    timestampSec: 0.0,
+    endTimestampSec: 2.6,
+    title: 'Prepared Statement Activated ($1)',
+    caption: 'Parameter_Binder separates SQL template structure from user-supplied parameter values.',
+    highlightObjects: ['Parameter_Binder', 'SQL_Parser_Engine'],
+  },
+  {
+    id: 'sqli-fix-2',
+    actionId: 'fix-parameterized',
+    timestampSec: 2.6,
+    endTimestampSec: 5.0,
+    title: 'Payload Bound Strictly as Literal Text',
+    caption: "SQL_Parser_Engine compiles the query first, then binds \"' OR '1'='1' --\" as inert string data.",
+    highlightObjects: ['Parameter_Binder', 'SQL_Parser_Engine'],
+  },
+  {
+    id: 'sqli-fix-3',
+    actionId: 'fix-parameterized',
+    timestampSec: 5.0,
+    endTimestampSec: 7.5,
+    title: 'Injection Neutralized (0 Rows)',
+    caption: 'No user has literal username "\' OR \'1\'=\'1\' --". Login fails safely with HTTP 401/403.',
+    highlightObjects: ['SQL_Parser_Engine', 'Attacker'],
+    httpRequest: {
+      method: 'POST',
+      endpoint: '/api/login',
+      actor: 'Attacker',
+      sessionUser: '$1 = "\' OR \'1\'=\'1\' --"',
+      status: 'NEUTRALIZED',
+      statusTone: 'blocked',
+    },
+  },
+
+  // Verified Safe
+  {
+    id: 'sqli-safe-1',
+    actionId: 'verify-safe-query',
+    timestampSec: 0.0,
+    endTimestampSec: 4.0,
+    title: 'Safe Parameterized Lookup',
+    caption: 'Alice sends "alice", bound safely via Parameter_Binder ($1 = "alice").',
+    highlightObjects: ['Client_User', 'Parameter_Binder', 'SQL_Parser_Engine'],
+  },
+  {
+    id: 'sqli-safe-2',
+    actionId: 'verify-safe-query',
+    timestampSec: 4.0,
+    endTimestampSec: 7.5,
+    title: 'Alice Row Verified Cleanly',
+    caption: 'Database_Engine returns only Row_Alice. Injection is impossible by design.',
+    highlightObjects: ['Database_Engine', 'Client_User'],
+  },
+];

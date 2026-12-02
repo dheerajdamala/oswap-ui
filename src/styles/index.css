@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #f4f8ff;
+    color: #1e293b;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.edu-card {
+  background: #fffdf7;
+  border: 1px solid #dbe7f7;
+  box-shadow: 0 6px 24px rgba(57, 120, 213, 0.07);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f4f8ff;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd8eb;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9fb7d8;
+}

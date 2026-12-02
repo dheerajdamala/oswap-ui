@@ -1,0 +1,18 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Netlify local state
+.netlify/
+
+# Blender auto-backup files
+*.blend1
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
