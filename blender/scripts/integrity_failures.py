@@ -688,5 +688,7 @@ if __name__ == "__main__":
             export_materials="EXPORT",
             export_cameras=True,
             export_apply=True,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
         )
         print(f"[OWASP-3D] Exported Integrity Failures GLB: {out_path}")

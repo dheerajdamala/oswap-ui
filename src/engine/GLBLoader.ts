@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { ModuleActionSpec, SceneObjectMetadata } from '../modules/types';
 
@@ -33,7 +34,11 @@ export interface LoadedGLBAsset {
   initialClipMapping: Record<string, string | null>;
 }
 
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('/draco/');
+
 const loader = new GLTFLoader();
+loader.setDRACOLoader(dracoLoader);
 
 function normalizeName(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -196,9 +201,16 @@ export async function loadGLBFromFile(
 export async function loadGLBFromUrl(
   url: string,
   expectedObjects: SceneObjectMetadata[],
-  actions: ModuleActionSpec[]
+  actions: ModuleActionSpec[],
+  options?: {
+    signal?: AbortSignal;
+    onProgress?: (loadedBytes: number, totalBytes: number | null) => void;
+  }
 ): Promise<LoadedGLBAsset> {
-  const response = await fetch(url, { cache: 'no-store' });
+  const response = await fetch(url, {
+    cache: 'default',
+    signal: options?.signal,
+  });
   const filename = url.split('/').pop() || url;
 
   if (!response.ok) {
@@ -210,11 +222,39 @@ export async function loadGLBFromUrl(
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('text/html')) {
     throw new Error(
-      `No GLB file found at "${url}" (server returned HTML fallback). Export your Blender scene to public/models/broken-access-control.glb or use the File Uploader.`
+      `No GLB file found at "${url}" (server returned HTML fallback). Export your Blender scene to public/models/${filename} or use the File Uploader.`
     );
   }
 
-  const buffer = await response.arrayBuffer();
+  const totalHeader = response.headers.get('content-length');
+  const totalBytes = totalHeader ? Number(totalHeader) || null : null;
+
+  let buffer: ArrayBuffer;
+  if (response.body && options?.onProgress) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    options.onProgress(0, totalBytes);
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.byteLength;
+        options.onProgress(received, totalBytes);
+      }
+    }
+    const merged = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    buffer = merged.buffer;
+  } else {
+    buffer = await response.arrayBuffer();
+  }
+
   validateGlbMagicBytes(buffer, filename);
 
   return new Promise((resolve, reject) => {

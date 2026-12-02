@@ -134,6 +134,7 @@ export function App() {
           <div className="min-h-[340px] flex-1">
             <SceneViewer
               loadedAsset={explorer.loadedAsset}
+              loadProgress={explorer.loadProgress}
               diagnostics={explorer.diagnostics}
               animController={explorer.animController}
               interactionManager={explorer.interactionManager}

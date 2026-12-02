@@ -17,3 +17,9 @@
   [headers.values]
     Content-Type = "model/gltf-binary"
     Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/draco/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=86400"

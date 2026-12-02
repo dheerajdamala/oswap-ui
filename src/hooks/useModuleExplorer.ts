@@ -27,6 +27,7 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
   }
 
   const [loadedAsset, setLoadedAsset] = useState<LoadedGLBAsset | null>(null);
+  const [loadProgress, setLoadProgress] = useState<{ loaded: number; total: number | null } | null>(null);
   const [diagnostics, setDiagnostics] = useState<GLBDiagnostics>(() =>
     createEmptyDiagnostics(moduleConfig.defaultGlbPath)
   );
@@ -89,9 +90,19 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
     [moduleConfig.expectedObjects]
   );
 
+  const activeAbortRef = useRef<AbortController | null>(null);
+
   const loadFromPublicPath = useCallback(
-    async (pathOverride?: string) => {
+    async (pathOverride?: string, signalOverride?: AbortSignal) => {
+      let signal = signalOverride;
+      if (!signal) {
+        activeAbortRef.current?.abort();
+        const ctrl = new AbortController();
+        activeAbortRef.current = ctrl;
+        signal = ctrl.signal;
+      }
       const targetPath = pathOverride ?? moduleConfig.defaultGlbPath;
+      setLoadProgress({ loaded: 0, total: null });
       setDiagnostics((prev) => ({
         ...prev,
         filename: targetPath.split('/').pop() || targetPath,
@@ -103,10 +114,24 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
         const asset = await loadGLBFromUrl(
           targetPath,
           moduleConfig.expectedObjects,
-          moduleConfig.actions
+          moduleConfig.actions,
+          {
+            signal,
+            onProgress: (loaded, total) => {
+              if (!signal?.aborted) {
+                setLoadProgress({ loaded, total });
+              }
+            },
+          }
         );
+        if (signal?.aborted) return;
+        setLoadProgress(null);
         applyLoadedAsset(asset);
       } catch (err) {
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        setLoadProgress(null);
         const message = err instanceof Error ? err.message : String(err);
         setDiagnostics((prev) => ({
           ...prev,
@@ -148,6 +173,10 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
 
   // Reset explorer state and load default GLB whenever active module changes
   useEffect(() => {
+    activeAbortRef.current?.abort();
+    const abortCtrl = new AbortController();
+    activeAbortRef.current = abortCtrl;
+
     setLoadedAsset(null);
     setSelectedObject(null);
     setFocusObjectTarget(null);
@@ -157,8 +186,9 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
     setVisitedSectionIds([moduleConfig.educationalSections[0]?.id ?? '']);
     setQuizCorrectCount(0);
     animControllerRef.current?.dispose();
-    void loadFromPublicPath();
+    void loadFromPublicPath(undefined, abortCtrl.signal);
     return () => {
+      abortCtrl.abort();
       animControllerRef.current?.dispose();
     };
   }, [moduleConfig.id, moduleConfig.cameraPresets, moduleConfig.educationalSections, loadFromPublicPath]);
@@ -294,6 +324,7 @@ export function useModuleExplorer(moduleConfig: VulnerabilityModuleConfig) {
     animController: animControllerRef.current!,
     interactionManager: interactionRef.current,
     loadedAsset,
+    loadProgress,
     diagnostics,
     clipMapping,
     playback,

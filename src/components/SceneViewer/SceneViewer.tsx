@@ -167,6 +167,7 @@ function SceneContent({
 
 export interface SceneViewerProps {
   loadedAsset: LoadedGLBAsset | null;
+  loadProgress?: { loaded: number; total: number | null } | null;
   diagnostics: GLBDiagnostics;
   animController: AnimationController;
   interactionManager: ObjectInteractionManager;
@@ -187,6 +188,7 @@ export interface SceneViewerProps {
 
 export function SceneViewer({
   loadedAsset,
+  loadProgress = null,
   diagnostics,
   animController,
   interactionManager,
@@ -294,35 +296,58 @@ export function SceneViewer({
       {/* Awaiting GLB Overlay */}
       {!loadedAsset && (
         <div className="absolute inset-0 flex items-center justify-center bg-[#F4F8FF]/85 p-6 backdrop-blur-sm">
-          <div className="max-w-md rounded-2xl border border-[#dbe7f7] bg-[#FFFDF7] p-6 text-center shadow-lg">
+          <div className="w-full max-w-md rounded-2xl border border-[#dbe7f7] bg-[#FFFDF7] p-6 text-center shadow-lg">
             <h3 className="text-base font-bold text-slate-800">
-              {diagnostics.status === 'loading' ? 'Loading 3D Story...' : 'Load 3D Scene (.glb)'}
+              {diagnostics.status === 'loading' ? 'Loading 3D Scene...' : 'Load 3D Scene (.glb)'}
             </h3>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Upload a <code className="font-mono text-[#3978D5]">.glb</code> file or load from{' '}
-              <code className="font-mono text-[#3978D5]">public/models/</code>.
-            </p>
-            {diagnostics.errorMessage && (
-              <div className="mt-3 rounded-xl border border-[#FFD166] bg-[#FFD166]/20 p-2.5 text-left text-xs text-amber-900">
-                {diagnostics.errorMessage}
+            {diagnostics.status === 'loading' ? (
+              <div className="mt-3 space-y-2">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-blue-100">
+                  <div
+                    className="h-full rounded-full bg-[#3978D5] transition-all duration-150"
+                    style={{
+                      width:
+                        loadProgress && loadProgress.total
+                          ? `${Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100))}%`
+                          : '45%',
+                    }}
+                  />
+                </div>
+                <p className="text-xs font-medium text-slate-500">
+                  {loadProgress && loadProgress.total
+                    ? `${Math.min(100, Math.round((loadProgress.loaded / loadProgress.total) * 100))}% · ${Math.round(loadProgress.loaded / 1024)} KB / ${Math.round(loadProgress.total / 1024)} KB`
+                    : `${diagnostics.filename}...`}
+                </p>
               </div>
+            ) : (
+              <>
+                <p className="mt-1.5 text-sm text-slate-600">
+                  Upload a <code className="font-mono text-[#3978D5]">.glb</code> file or load from{' '}
+                  <code className="font-mono text-[#3978D5]">public/models/</code>.
+                </p>
+                {diagnostics.errorMessage && (
+                  <div className="mt-3 rounded-xl border border-[#FFD166] bg-[#FFD166]/20 p-2.5 text-left text-xs text-amber-900">
+                    {diagnostics.errorMessage}
+                  </div>
+                )}
+                <div className="mt-4 flex justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onOpenUploader}
+                    className="rounded-xl bg-[#3978D5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2c66be]"
+                  >
+                    Upload GLB
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onReloadPublic}
+                    className="rounded-xl border border-[#dbe7f7] bg-[#F4F8FF] px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50"
+                  >
+                    Retry public/models/
+                  </button>
+                </div>
+              </>
             )}
-            <div className="mt-4 flex justify-center gap-2.5">
-              <button
-                type="button"
-                onClick={onOpenUploader}
-                className="rounded-xl bg-[#3978D5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2c66be]"
-              >
-                Upload GLB
-              </button>
-              <button
-                type="button"
-                onClick={onReloadPublic}
-                className="rounded-xl border border-[#dbe7f7] bg-[#F4F8FF] px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50"
-              >
-                Retry public/models/
-              </button>
-            </div>
           </div>
         </div>
       )}
