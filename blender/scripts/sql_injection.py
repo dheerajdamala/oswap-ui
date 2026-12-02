@@ -61,33 +61,33 @@ TIMELINE_MARKERS: List[Tuple[int, str]] = [
 
 # Bright Storybook + Precision Mechanical Diorama Palette
 PALETTE = {
-    "sky_bg": (0.957, 0.973, 1.0, 1.0),          # #F4F8FF
-    "stone_base": (0.86, 0.87, 0.89, 1.0),
-    "paving_warm": (0.93, 0.91, 0.87, 1.0),
-    "curb_stone": (0.78, 0.77, 0.74, 1.0),
-    "plaster_cream": (0.98, 0.96, 0.91, 1.0),
-    "brick_warm": (0.82, 0.48, 0.36, 1.0),
-    "roof_slate": (0.25, 0.31, 0.42, 1.0),
-    "aluminum": (0.78, 0.81, 0.85, 1.0),
-    "dark_iron": (0.18, 0.21, 0.27, 1.0),
-    "copper": (0.85, 0.46, 0.26, 1.0),
-    "brass": (0.86, 0.69, 0.30, 1.0),
-    "wood_warm": (0.58, 0.40, 0.26, 1.0),
-    "foliage": (0.28, 0.68, 0.42, 1.0),
-    "foliage_light": (0.44, 0.80, 0.50, 1.0),
-    "skin_warm": (0.98, 0.82, 0.70, 1.0),
-    "sky_blue": (0.337, 0.706, 0.914, 1.0),      # #56B4E9
-    "royal_blue": (0.224, 0.471, 0.835, 1.0),    # #3978D5
-    "cyan": (0.333, 0.867, 0.878, 1.0),          # #55DDE0
-    "mint": (0.408, 0.827, 0.569, 1.0),          # #68D391
-    "emerald": (0.212, 0.702, 0.494, 1.0),       # #36B37E
-    "yellow": (1.0, 0.820, 0.400, 1.0),          # #FFD166
-    "orange": (1.0, 0.624, 0.263, 1.0),          # #FF9F43
-    "coral": (1.0, 0.420, 0.420, 1.0),           # #FF6B6B
-    "purple": (0.573, 0.467, 0.847, 1.0),        # #9277D8
-    "white": (1.0, 0.992, 0.969, 1.0),           # #FFFDF7
-    "glass": (0.68, 0.90, 0.98, 1.0),
-    "ink_navy": (0.10, 0.14, 0.22, 1.0),
+    "sky_bg": (0.74, 0.84, 0.98, 1.0),
+    "stone_base": (0.26, 0.29, 0.35, 1.0),
+    "paving_warm": (0.62, 0.54, 0.44, 1.0),
+    "curb_stone": (0.44, 0.41, 0.37, 1.0),
+    "plaster_cream": (0.80, 0.69, 0.50, 1.0),
+    "brick_warm": (0.52, 0.14, 0.08, 1.0),
+    "roof_slate": (0.05, 0.08, 0.16, 1.0),
+    "aluminum": (0.52, 0.56, 0.62, 1.0),
+    "dark_iron": (0.04, 0.05, 0.07, 1.0),
+    "copper": (0.72, 0.22, 0.06, 1.0),
+    "brass": (0.76, 0.48, 0.08, 1.0),
+    "wood_warm": (0.26, 0.12, 0.05, 1.0),
+    "foliage": (0.05, 0.34, 0.10, 1.0),
+    "foliage_light": (0.12, 0.50, 0.15, 1.0),
+    "skin_warm": (0.76, 0.45, 0.30, 1.0),
+    "sky_blue": (0.04, 0.32, 0.78, 1.0),
+    "royal_blue": (0.02, 0.13, 0.56, 1.0),
+    "cyan": (0.02, 0.58, 0.68, 1.0),
+    "mint": (0.06, 0.54, 0.26, 1.0),
+    "emerald": (0.02, 0.42, 0.16, 1.0),
+    "yellow": (0.88, 0.48, 0.02, 1.0),
+    "orange": (0.86, 0.20, 0.02, 1.0),
+    "coral": (0.76, 0.06, 0.08, 1.0),
+    "purple": (0.22, 0.09, 0.58, 1.0),
+    "white": (0.86, 0.84, 0.78, 1.0),
+    "glass": (0.18, 0.62, 0.85, 1.0),
+    "ink_navy": (0.02, 0.03, 0.06, 1.0),
 }
 
 
@@ -185,19 +185,19 @@ def build_materials() -> Dict[str, bpy.types.Material]:
             "SQL_Glass", PALETTE["glass"], roughness=0.08, alpha=0.45, transmission=0.62,
             emission_color=PALETTE["sky_blue"], emission_strength=0.12
         ),
-        "sky_blue": create_pbr_material("SQL_SkyBlue", PALETTE["sky_blue"], roughness=0.30, emission_color=PALETTE["sky_blue"], emission_strength=0.40),
-        "royal_blue": create_pbr_material("SQL_RoyalBlue", PALETTE["royal_blue"], roughness=0.30, emission_color=PALETTE["royal_blue"], emission_strength=0.32),
-        "cyan": create_pbr_material("SQL_Cyan", PALETTE["cyan"], roughness=0.28, emission_color=PALETTE["cyan"], emission_strength=0.45),
-        "mint": create_pbr_material("SQL_Mint", PALETTE["mint"], roughness=0.32, emission_color=PALETTE["mint"], emission_strength=0.38),
-        "emerald": create_pbr_material("SQL_Emerald", PALETTE["emerald"], roughness=0.28, emission_color=PALETTE["emerald"], emission_strength=0.55),
-        "yellow": create_pbr_material("SQL_Yellow", PALETTE["yellow"], roughness=0.30, emission_color=PALETTE["yellow"], emission_strength=0.45),
-        "orange": create_pbr_material("SQL_Orange", PALETTE["orange"], roughness=0.30, emission_color=PALETTE["orange"], emission_strength=0.45),
-        "coral": create_pbr_material("SQL_Coral", PALETTE["coral"], roughness=0.26, emission_color=PALETTE["coral"], emission_strength=0.75),
-        "purple": create_pbr_material("SQL_Purple", PALETTE["purple"], roughness=0.30, emission_color=PALETTE["purple"], emission_strength=0.45),
-        "white": create_pbr_material("SQL_White", PALETTE["white"], roughness=0.30, emission_color=PALETTE["white"], emission_strength=0.30),
+        "sky_blue": create_pbr_material("SQL_SkyBlue", PALETTE["sky_blue"], roughness=0.30, emission_color=PALETTE["sky_blue"], emission_strength=0.08),
+        "royal_blue": create_pbr_material("SQL_RoyalBlue", PALETTE["royal_blue"], roughness=0.30, emission_color=PALETTE["royal_blue"], emission_strength=0.08),
+        "cyan": create_pbr_material("SQL_Cyan", PALETTE["cyan"], roughness=0.28, emission_color=PALETTE["cyan"], emission_strength=0.08),
+        "mint": create_pbr_material("SQL_Mint", PALETTE["mint"], roughness=0.32, emission_color=PALETTE["mint"], emission_strength=0.08),
+        "emerald": create_pbr_material("SQL_Emerald", PALETTE["emerald"], roughness=0.28, emission_color=PALETTE["emerald"], emission_strength=0.08),
+        "yellow": create_pbr_material("SQL_Yellow", PALETTE["yellow"], roughness=0.30, emission_color=PALETTE["yellow"], emission_strength=0.08),
+        "orange": create_pbr_material("SQL_Orange", PALETTE["orange"], roughness=0.30, emission_color=PALETTE["orange"], emission_strength=0.08),
+        "coral": create_pbr_material("SQL_Coral", PALETTE["coral"], roughness=0.26, emission_color=PALETTE["coral"], emission_strength=0.08),
+        "purple": create_pbr_material("SQL_Purple", PALETTE["purple"], roughness=0.30, emission_color=PALETTE["purple"], emission_strength=0.08),
+        "white": create_pbr_material("SQL_White", PALETTE["white"], roughness=0.30, emission_color=PALETTE["white"], emission_strength=0.0),
         "label_ink": create_pbr_material("SQL_Ink", PALETTE["ink_navy"], roughness=0.35),
-        "screen_client": create_pbr_material("SQL_ScreenClient", PALETTE["sky_blue"], roughness=0.18, emission_color=PALETTE["sky_blue"], emission_strength=0.55),
-        "screen_attacker": create_pbr_material("SQL_ScreenAttacker", PALETTE["orange"], roughness=0.18, emission_color=PALETTE["orange"], emission_strength=0.55),
+        "screen_client": create_pbr_material("SQL_ScreenClient", PALETTE["sky_blue"], roughness=0.18, emission_color=PALETTE["sky_blue"], emission_strength=0.08),
+        "screen_attacker": create_pbr_material("SQL_ScreenAttacker", PALETTE["orange"], roughness=0.18, emission_color=PALETTE["orange"], emission_strength=0.08),
     }
 
 

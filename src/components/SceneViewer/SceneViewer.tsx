@@ -86,16 +86,16 @@ function SceneContent({
 
   return (
     <>
-      {/* Bright Cheerful Museum Sky Backdrop */}
-      <color attach="background" args={['#EEF5FF']} />
-      <fog attach="fog" args={['#EEF5FF', 30, 68]} />
+      {/* Bright Studio Diorama Sky & High-Contrast Lighting */}
+      <color attach="background" args={['#E6F0FF']} />
+      <fog attach="fog" args={['#E6F0FF', 34, 72]} />
 
-      <hemisphereLight args={['#ffffff', '#dbeafe', 1.15]} />
-      <ambientLight intensity={0.65} color="#fffdf7" />
+      <hemisphereLight args={['#ffffff', '#8fa3bf', 0.52]} />
+      <ambientLight intensity={0.18} color="#fffcf5" />
       <directionalLight
         position={[-9, 15, 12]}
-        intensity={1.75}
-        color="#fffaf0"
+        intensity={1.55}
+        color="#fff8ea"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -106,7 +106,7 @@ function SceneContent({
         shadow-camera-top={14}
         shadow-camera-bottom={-14}
       />
-      <directionalLight position={[10, 10, -10]} intensity={0.8} color="#93c5fd" />
+      <directionalLight position={[11, 8, -11]} intensity={0.48} color="#7dd3fc" />
 
       <OrbitControls
         ref={controlsRef}
@@ -203,7 +203,7 @@ export function SceneViewer({
         dpr={[1, 2]}
         camera={{ position: [0, 10.8, 17.8], fov: 42, near: 0.1, far: 120 }}
         onPointerMissed={() => onSelectObject(null)}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.92 }}
       >
         <SceneContent
           loadedAsset={loadedAsset}
