@@ -1,4 +1,10 @@
+import { authenticationFailuresModule } from './authentication-failures/config';
 import { brokenAccessControlModule } from './broken-access-control/config';
+import { cryptographicFailuresModule } from './cryptographic-failures/config';
+import { exceptionalConditionsModule } from './exceptional-conditions/config';
+import { insecureDesignModule } from './insecure-design/config';
+import { integrityFailuresModule } from './integrity-failures/config';
+import { loggingAlertingFailuresModule } from './logging-alerting-failures/config';
 import { securityMisconfigurationModule } from './security-misconfiguration/config';
 import { softwareSupplyChainModule } from './software-supply-chain/config';
 import { sqlInjectionModule } from './sql-injection/config';
@@ -14,13 +20,19 @@ export interface RoadmapModuleEntry {
 }
 
 /**
- * Active interactive 3D modules registered in the application.
+ * Complete OWASP Top 10:2025 interactive 3D modules registered in the application.
  */
 export const REGISTERED_MODULES: VulnerabilityModuleConfig[] = [
   brokenAccessControlModule,
   securityMisconfigurationModule,
   softwareSupplyChainModule,
+  cryptographicFailuresModule,
   sqlInjectionModule,
+  insecureDesignModule,
+  authenticationFailuresModule,
+  integrityFailuresModule,
+  loggingAlertingFailuresModule,
+  exceptionalConditionsModule,
 ];
 
 /**
@@ -30,13 +42,13 @@ export const OWASP_2025_ROADMAP: RoadmapModuleEntry[] = [
   { id: 'broken-access-control', owaspCode: 'A01:2025', title: 'Broken Access Control', category: 'owasp-top-10', status: 'completed' },
   { id: 'security-misconfiguration', owaspCode: 'A02:2025', title: 'Security Misconfiguration', category: 'owasp-top-10', status: 'completed' },
   { id: 'software-supply-chain', owaspCode: 'A03:2025', title: 'Software Supply Chain Failures', category: 'owasp-top-10', status: 'completed' },
-  { id: 'cryptographic-failures', owaspCode: 'A04:2025', title: 'Cryptographic Failures', category: 'owasp-top-10', status: 'pending' },
-  { id: 'injection', owaspCode: 'A05:2025', title: 'Injection', category: 'owasp-top-10', status: 'pending', note: 'SQL Injection completed as dedicated lesson' },
-  { id: 'insecure-design', owaspCode: 'A06:2025', title: 'Insecure Design', category: 'owasp-top-10', status: 'pending' },
-  { id: 'authentication-failures', owaspCode: 'A07:2025', title: 'Authentication Failures', category: 'owasp-top-10', status: 'pending' },
-  { id: 'integrity-failures', owaspCode: 'A08:2025', title: 'Software or Data Integrity Failures', category: 'owasp-top-10', status: 'pending' },
-  { id: 'logging-alerting-failures', owaspCode: 'A09:2025', title: 'Security Logging & Alerting Failures', category: 'owasp-top-10', status: 'pending' },
-  { id: 'exceptional-conditions', owaspCode: 'A10:2025', title: 'Mishandling of Exceptional Conditions', category: 'owasp-top-10', status: 'pending' },
+  { id: 'cryptographic-failures', owaspCode: 'A04:2025', title: 'Cryptographic Failures', category: 'owasp-top-10', status: 'completed' },
+  { id: 'sql-injection', owaspCode: 'A05:2025', title: 'Injection (SQL Injection)', category: 'owasp-top-10', status: 'completed' },
+  { id: 'insecure-design', owaspCode: 'A06:2025', title: 'Insecure Design', category: 'owasp-top-10', status: 'completed' },
+  { id: 'authentication-failures', owaspCode: 'A07:2025', title: 'Authentication Failures', category: 'owasp-top-10', status: 'completed' },
+  { id: 'integrity-failures', owaspCode: 'A08:2025', title: 'Software or Data Integrity Failures', category: 'owasp-top-10', status: 'completed' },
+  { id: 'logging-alerting-failures', owaspCode: 'A09:2025', title: 'Security Logging & Alerting Failures', category: 'owasp-top-10', status: 'completed' },
+  { id: 'exceptional-conditions', owaspCode: 'A10:2025', title: 'Mishandling of Exceptional Conditions', category: 'owasp-top-10', status: 'completed' },
 
   { id: 'xss', owaspCode: 'Lesson 11', title: 'Cross-Site Scripting (XSS)', category: 'additional-lesson', status: 'pending' },
   { id: 'csrf', owaspCode: 'Lesson 12', title: 'Cross-Site Request Forgery (CSRF)', category: 'additional-lesson', status: 'pending' },

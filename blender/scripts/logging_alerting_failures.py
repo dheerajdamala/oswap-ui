@@ -1,0 +1,689 @@
+"""
+OWASP 3D Vulnerability Explorer — Module A09:2025 (Security Logging & Alerting Failures)
+Procedural Blender Diorama & Mechanical-Precision Scene, PBR Materials, Lighting,
+Timeline Markers, and Multi-Clip NLA Animation Generator (Blender 4.x and 5.3+).
+
+Canonical Objects (9):
+  - Probing_Attacker
+  - SOC_Analyst_Station
+  - API_Backend_Hall
+  - Sensitive_Vault
+  - Log_Collector_Engine
+  - SIEM_Alert_Tower
+  - Audit_Ledger_Archive
+  - Silent_Probe_Packet
+  - Incident_Response_Gate
+
+Exports 5 independent NLA animation clips:
+  1. Normal_Audited_Activity
+  2. Silent_Intrusion_Probes
+  3. Undetected_Vault_Breach
+  4. SIEM_Alerting_Fix
+  5. Verified_Active_Detection
+"""
+
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+try:
+    from bpy_extras import anim_utils
+except ImportError:
+    anim_utils = None
+
+
+FPS = 24
+
+CLIP_DEFINITIONS: List[Tuple[str, int, int, str]] = [
+    ("Normal_Audited_Activity", 1, 180, "Authorized request logs cleanly through Log Collector into Audit Ledger"),
+    ("Silent_Intrusion_Probes", 201, 380, "Attacker probes API repeatedly while unconfigured logging leaves SOC blind"),
+    ("Undetected_Vault_Breach", 401, 580, "Attacker drains Sensitive Vault in silence with zero SIEM siren alerts"),
+    ("SIEM_Alerting_Fix", 601, 780, "Structured JSON log collector, SIEM tower siren, and auto-blocker activate"),
+    ("Verified_Active_Detection", 801, 980, "Probe triggers immediate SIEM siren, alerts SOC Analyst, and closes gate"),
+]
+
+TIMELINE_MARKERS: List[Tuple[int, str]] = [
+    (1, "01_Healthy_Request"),
+    (75, "01_Log_Recorded"),
+    (145, "01_SOC_Visible"),
+    (201, "02_Logging_Disabled"),
+    (270, "02_Repeated_Probes"),
+    (345, "02_Zero_Alerts"),
+    (401, "03_Silent_Break_In"),
+    (475, "03_Vault_Drained"),
+    (545, "03_Undetected_Weeks"),
+    (601, "04_Collector_Powered"),
+    (675, "04_SIEM_Siren_Armed"),
+    (745, "04_SOAR_Gate_Ready"),
+    (801, "05_Anomaly_Detected"),
+    (895, "05_Siren_Flashes"),
+    (955, "05_Attacker_Blocked"),
+]
+
+PALETTE = {
+    "sky_bg": (0.957, 0.973, 1.0, 1.0),
+    "stone_base": (0.86, 0.87, 0.89, 1.0),
+    "paving_warm": (0.93, 0.91, 0.87, 1.0),
+    "curb_stone": (0.78, 0.77, 0.74, 1.0),
+    "plaster_cream": (0.98, 0.96, 0.91, 1.0),
+    "brick_warm": (0.82, 0.48, 0.36, 1.0),
+    "roof_slate": (0.25, 0.31, 0.42, 1.0),
+    "aluminum": (0.78, 0.81, 0.85, 1.0),
+    "dark_iron": (0.18, 0.21, 0.27, 1.0),
+    "copper": (0.85, 0.46, 0.26, 1.0),
+    "brass": (0.86, 0.69, 0.30, 1.0),
+    "wood_warm": (0.58, 0.40, 0.26, 1.0),
+    "foliage": (0.28, 0.68, 0.42, 1.0),
+    "foliage_light": (0.44, 0.80, 0.50, 1.0),
+    "skin_warm": (0.98, 0.82, 0.70, 1.0),
+    "sky_blue": (0.337, 0.706, 0.914, 1.0),
+    "royal_blue": (0.224, 0.471, 0.835, 1.0),
+    "cyan": (0.333, 0.867, 0.878, 1.0),
+    "emerald": (0.212, 0.702, 0.494, 1.0),
+    "yellow": (1.0, 0.820, 0.400, 1.0),
+    "orange": (1.0, 0.624, 0.263, 1.0),
+    "coral": (1.0, 0.420, 0.420, 1.0),
+    "purple": (0.573, 0.467, 0.847, 1.0),
+    "white": (1.0, 0.992, 0.969, 1.0),
+    "glass": (0.68, 0.90, 0.98, 1.0),
+    "ink_navy": (0.10, 0.14, 0.22, 1.0),
+}
+
+
+def clear_scene() -> None:
+    bpy.context.scene.timeline_markers.clear()
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for col in list(bpy.data.collections):
+        bpy.data.collections.remove(col)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.actions, bpy.data.lights, bpy.data.cameras, bpy.data.worlds):
+        for item in list(datablocks):
+            if item.users == 0:
+                datablocks.remove(item)
+
+
+def get_or_create_collection(name: str) -> bpy.types.Collection:
+    if name in bpy.data.collections:
+        return bpy.data.collections[name]
+    col = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(col)
+    return col
+
+
+def link_to_collection(obj, col) -> None:
+    for existing in list(obj.users_collection):
+        existing.objects.unlink(obj)
+    col.objects.link(obj)
+
+
+def create_pbr_material(name: str, base_color, metallic: float = 0.0, roughness: float = 0.45, emission_color=None, emission_strength: float = 0.0, alpha: float = 1.0, transmission: float = 0.0) -> bpy.types.Material:
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    mat = bpy.data.materials.new(name=name)
+    if getattr(mat, "node_tree", None) is None and hasattr(mat, "use_nodes"):
+        mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    if bsdf is None:
+        nt.nodes.clear()
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    bsdf.inputs["Base Color"].default_value = base_color
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    if "Alpha" in bsdf.inputs:
+        bsdf.inputs["Alpha"].default_value = alpha
+    if "Transmission Weight" in bsdf.inputs and transmission > 0.0:
+        bsdf.inputs["Transmission Weight"].default_value = transmission
+    if "Emission Color" in bsdf.inputs and emission_color is not None:
+        bsdf.inputs["Emission Color"].default_value = emission_color
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+    if alpha < 1.0 and hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    return mat
+
+
+def build_materials() -> Dict[str, bpy.types.Material]:
+    return {
+        "stone_base": create_pbr_material("LOG_StoneBase", PALETTE["stone_base"], roughness=0.78),
+        "paving": create_pbr_material("LOG_Paving", PALETTE["paving_warm"], roughness=0.72),
+        "curb": create_pbr_material("LOG_Curb", PALETTE["curb_stone"], roughness=0.65),
+        "plaster": create_pbr_material("LOG_Plaster", PALETTE["plaster_cream"], roughness=0.68),
+        "brick": create_pbr_material("LOG_Brick", PALETTE["brick_warm"], roughness=0.76),
+        "roof": create_pbr_material("LOG_RoofSlate", PALETTE["roof_slate"], metallic=0.15, roughness=0.45),
+        "aluminum": create_pbr_material("LOG_Aluminum", PALETTE["aluminum"], metallic=0.82, roughness=0.28),
+        "iron": create_pbr_material("LOG_DarkIron", PALETTE["dark_iron"], metallic=0.65, roughness=0.38),
+        "copper": create_pbr_material("LOG_Copper", PALETTE["copper"], metallic=0.90, roughness=0.22),
+        "brass": create_pbr_material("LOG_Brass", PALETTE["brass"], metallic=0.88, roughness=0.24),
+        "wood": create_pbr_material("LOG_Wood", PALETTE["wood_warm"], roughness=0.70),
+        "foliage": create_pbr_material("LOG_Foliage", PALETTE["foliage"], roughness=0.75),
+        "foliage_lt": create_pbr_material("LOG_FoliageLt", PALETTE["foliage_light"], roughness=0.70),
+        "skin": create_pbr_material("LOG_Skin", PALETTE["skin_warm"], roughness=0.52),
+        "glass": create_pbr_material("LOG_Glass", PALETTE["glass"], roughness=0.08, alpha=0.42, transmission=0.62, emission_color=PALETTE["sky_blue"], emission_strength=0.14),
+        "sky_blue": create_pbr_material("LOG_SkyBlue", PALETTE["sky_blue"], roughness=0.30, emission_color=PALETTE["sky_blue"], emission_strength=0.40),
+        "royal_blue": create_pbr_material("LOG_RoyalBlue", PALETTE["royal_blue"], roughness=0.30, emission_color=PALETTE["royal_blue"], emission_strength=0.35),
+        "cyan": create_pbr_material("LOG_Cyan", PALETTE["cyan"], roughness=0.28, emission_color=PALETTE["cyan"], emission_strength=0.45),
+        "emerald": create_pbr_material("LOG_Emerald", PALETTE["emerald"], roughness=0.28, emission_color=PALETTE["emerald"], emission_strength=0.55),
+        "yellow": create_pbr_material("LOG_Yellow", PALETTE["yellow"], roughness=0.30, emission_color=PALETTE["yellow"], emission_strength=0.45),
+        "orange": create_pbr_material("LOG_Orange", PALETTE["orange"], roughness=0.30, emission_color=PALETTE["orange"], emission_strength=0.45),
+        "coral": create_pbr_material("LOG_Coral", PALETTE["coral"], roughness=0.26, emission_color=PALETTE["coral"], emission_strength=0.75),
+        "purple": create_pbr_material("LOG_Purple", PALETTE["purple"], roughness=0.30, emission_color=PALETTE["purple"], emission_strength=0.45),
+        "white": create_pbr_material("LOG_White", PALETTE["white"], roughness=0.30, emission_color=PALETTE["white"], emission_strength=0.30),
+        "ink": create_pbr_material("LOG_Ink", PALETTE["ink_navy"], roughness=0.35),
+    }
+
+
+def apply_bmesh_bevel(bm, width: float = 0.025, segments: int = 2) -> None:
+    if width <= 0.0:
+        return
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=width, segments=segments, affect="EDGES", clamp_overlap=True)
+
+
+def create_sphere(name: str, radius: float, location, material, col, parent=None, scale=(1.0, 1.0, 1.0)) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=radius)
+    bmesh.ops.scale(bm, vec=scale, verts=bm.verts)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    obj.location = location
+    obj.data.materials.append(material)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def create_box(name: str, size, location, material, col, bevel: float = 0.025, parent=None, rotation=(0.0, 0.0, 0.0)) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    apply_bmesh_bevel(bm, width=bevel, segments=2)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.data.materials.append(material)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def create_cylinder(name: str, radius: float, depth: float, location, material, col, vertices: int = 24, parent=None, rotation=(0.0, 0.0, 0.0), bevel: float = 0.015, radius2=None) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm = bmesh.new()
+    r2 = radius if radius2 is None else radius2
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=vertices, radius1=radius, radius2=r2, depth=depth)
+    apply_bmesh_bevel(bm, width=bevel, segments=2)
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.data.materials.append(material)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def create_ring(name: str, major_radius: float, minor_radius: float, location, material, col, segments: int = 28, parent=None, rotation=(0.0, 0.0, 0.0)) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm = bmesh.new()
+    tube_steps = 10
+    ring_verts = []
+    for i in range(segments):
+        theta = (2.0 * math.pi * i) / segments
+        loop = []
+        for j in range(tube_steps):
+            phi = (2.0 * math.pi * j) / tube_steps
+            r = major_radius + math.cos(phi) * minor_radius
+            loop.append(bm.verts.new((math.cos(theta) * r, math.sin(theta) * r, math.sin(phi) * minor_radius)))
+        ring_verts.append(loop)
+    for i in range(segments):
+        ni = (i + 1) % segments
+        for j in range(tube_steps):
+            nj = (j + 1) % tube_steps
+            bm.faces.new((ring_verts[i][j], ring_verts[ni][j], ring_verts[ni][nj], ring_verts[i][nj]))
+    bm.normal_update()
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.data.materials.append(material)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def create_text_mesh(name: str, text: str, size: float, location, material, col, parent=None, rotation=(math.radians(82.0), 0.0, 0.0), extrude: float = 0.022) -> bpy.types.Object:
+    curve = bpy.data.curves.new(name=f"{name}_TempCurve", type="FONT")
+    curve.body = text
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.size = size
+    curve.extrude = extrude
+    curve.resolution_u = 3
+    temp_obj = bpy.data.objects.new(f"{name}_Temp", curve)
+    col.objects.link(temp_obj)
+    bpy.context.view_layer.update()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    eval_obj = temp_obj.evaluated_get(depsgraph)
+    mesh = bpy.data.meshes.new_from_object(eval_obj, preserve_all_data_layers=False, depsgraph=depsgraph)
+    mesh.name = f"{name}_Mesh"
+    bpy.data.objects.remove(temp_obj, do_unlink=True)
+    bpy.data.curves.remove(curve)
+    obj = bpy.data.objects.new(name, mesh)
+    link_to_collection(obj, col)
+    obj.location = location
+    obj.rotation_euler = rotation
+    obj.data.materials.append(material)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def create_signboard(name: str, text: str, width: float, location, board_mat, text_mat, frame_mat, col, parent=None, text_size: float = 0.24) -> bpy.types.Object:
+    frame = create_box(f"{name}_Frame", (width + 0.14, 0.12, 0.54), location, frame_mat, col, bevel=0.02, parent=parent)
+    create_box(f"{name}_Plate", (width, 0.14, 0.42), (0.0, -0.01, 0.0), board_mat, col, bevel=0.01, parent=frame)
+    create_text_mesh(f"{name}_Text", text, text_size, (0.0, -0.09, 0.0), text_mat, col, parent=frame, rotation=(math.radians(90.0), 0.0, 0.0), extrude=0.018)
+    return frame
+
+
+def create_pipe(name: str, start, end, radius: float, material, col, parent=None) -> bpy.types.Object:
+    v1, v2 = Vector(start), Vector(end)
+    delta = v2 - v1
+    mid = (v1 + v2) * 0.5
+    rot = delta.normalized().to_track_quat("Z", "Y").to_euler()
+    return create_cylinder(name, radius, delta.length, (mid.x, mid.y, mid.z), material, col, vertices=14, rotation=tuple(rot), bevel=0.0, parent=parent)
+
+
+def create_copper_manifold(prefix: str, points, radius: float, pipe_mat, flange_mat, col, parent=None) -> None:
+    for i in range(len(points) - 1):
+        create_pipe(f"{prefix}_S{i}", points[i], points[i + 1], radius, pipe_mat, col, parent=parent)
+    for i, pt in enumerate(points):
+        create_sphere(f"{prefix}_J{i}", radius * 1.38, pt, flange_mat, col, parent=parent)
+
+
+def create_awning(name: str, width: float, depth: float, location, mat_a, mat_b, col, parent=None, stripes: int = 5) -> None:
+    sw = width / stripes
+    for i in range(stripes):
+        sx = -width * 0.5 + sw * (i + 0.5)
+        create_box(f"{name}_S{i}", (sw * 0.98, depth, 0.08), (location[0] + sx, location[1], location[2]), mat_a if i % 2 == 0 else mat_b, col, bevel=0.01, parent=parent, rotation=(math.radians(22.0), 0.0, 0.0))
+
+
+def create_character(prefix: str, location, shirt_mat, mats, col, parent, is_attacker: bool = False) -> None:
+    lx, ly, lz = location
+    create_cylinder(f"{prefix}_Torso", 0.25, 0.54, (lx, ly, lz + 0.30), shirt_mat, col, vertices=20, parent=parent, bevel=0.05, radius2=0.21)
+    create_cylinder(f"{prefix}_Collar", 0.22, 0.08, (lx, ly, lz + 0.56), mats["white"], col, vertices=20, parent=parent, bevel=0.02)
+    create_sphere(f"{prefix}_Head", 0.24, (lx, ly, lz + 0.85), mats["skin"], col, parent=parent)
+    create_sphere(f"{prefix}_EyeL", 0.036, (lx - 0.085, ly + 0.21, lz + 0.87), mats["ink"], col, parent=parent)
+    create_sphere(f"{prefix}_EyeR", 0.036, (lx + 0.085, ly + 0.21, lz + 0.87), mats["ink"], col, parent=parent)
+    if is_attacker:
+        create_box(f"{prefix}_Visor", (0.34, 0.08, 0.08), (lx, ly + 0.22, lz + 0.88), mats["iron"], col, bevel=0.015, parent=parent)
+        create_sphere(f"{prefix}_Beanie", 0.25, (lx, ly - 0.02, lz + 0.94), shirt_mat, col, parent=parent, scale=(1.0, 1.0, 0.72))
+    else:
+        create_sphere(f"{prefix}_Cap", 0.25, (lx, ly - 0.03, lz + 0.93), shirt_mat, col, parent=parent, scale=(1.02, 1.02, 0.78))
+
+
+def create_tree(name: str, location, mats, col) -> None:
+    create_cylinder(f"{name}_Planter", 0.72, 0.22, (location[0], location[1], 0.11), mats["curb"], col, vertices=20, radius2=0.76)
+    create_cylinder(f"{name}_Trunk", 0.16, 1.5, (location[0], location[1], 0.85), mats["wood"], col, vertices=12, radius2=0.11)
+    for i, (dx, dy, dz, r, mk) in enumerate([(0.0, 0.0, 2.05, 0.78, "foliage"), (-0.42, 0.2, 1.82, 0.56, "foliage_lt"), (0.45, -0.15, 1.88, 0.58, "foliage")]):
+        create_sphere(f"{name}_Leaf_{i}", r, (location[0] + dx, location[1] + dy, dz), mats[mk], col)
+
+
+def create_streetlamp(name: str, location, mats, col) -> None:
+    create_cylinder(f"{name}_Base", 0.16, 0.35, (location[0], location[1], 0.18), mats["iron"], col, vertices=12, radius2=0.12)
+    create_cylinder(f"{name}_Pole", 0.055, 2.2, (location[0], location[1], 1.35), mats["iron"], col, vertices=12, radius2=0.045)
+    create_sphere(f"{name}_Bulb", 0.16, (location[0], location[1], 2.52), mats["yellow"], col)
+
+
+def build_stage(mats, col) -> None:
+    create_cylinder("Stage_Turntable", 12.6, 0.9, (0.0, 0.0, -0.45), mats["stone_base"], col, vertices=64, bevel=0.06, radius2=12.2)
+    create_cylinder("Stage_Plaza", 11.9, 0.14, (0.0, 0.0, 0.03), mats["paving"], col, vertices=64, bevel=0.02)
+    create_ring("Stage_Curb_Rim", 11.95, 0.14, (0.0, 0.0, 0.08), mats["curb"], col, segments=64)
+
+    cz = 0.11
+    for nm, p1, p2, mt in [
+        ("Path_Attacker_API", (-5.4, -5.0, cz), (0.0, -0.5, cz), mats["orange"]),
+        ("Path_API_Vault", (0.0, 0.5, cz), (0.0, 5.4, cz), mats["royal_blue"]),
+        ("Path_API_Collector", (0.8, 0.0, cz), (4.6, 0.0, cz), mats["cyan"]),
+        ("Path_Collector_SOC", (5.2, -0.5, cz), (5.2, -5.0, cz), mats["sky_blue"]),
+        ("Path_Collector_Ledger", (5.2, 0.6, cz), (5.2, 4.6, cz), mats["emerald"]),
+    ]:
+        create_pipe(nm, p1, p2, 0.06, mt, col)
+
+    create_tree("Tree_West", (-9.4, -1.2, 0.0), mats, col)
+    create_tree("Tree_East", (9.4, 1.2, 0.0), mats, col)
+    for idx, pos in enumerate([(-7.6, -4.6, 0.0), (7.6, -4.6, 0.0), (-5.8, 4.4, 0.0), (5.8, 4.4, 0.0)]):
+        create_streetlamp(f"Lamp_{idx}", pos, mats, col)
+
+
+def build_scene_objects(mats, cols) -> Dict[str, bpy.types.Object]:
+    # 1. Probing_Attacker (-5.4, -5.4)
+    attacker = create_box("Probing_Attacker", (2.7, 1.8, 0.16), (-5.4, -5.4, 0.2), mats["curb"], cols["actors"], bevel=0.03)
+    create_box("Attacker_Wall", (2.4, 0.55, 2.2), (0.0, -0.58, 1.15), mats["brick"], cols["actors"], bevel=0.03, parent=attacker)
+    create_awning("Attacker_Awning", 2.3, 0.72, (0.0, -0.05, 2.15), mats["orange"], mats["white"], cols["actors"], parent=attacker)
+    create_character("Attacker", (0.0, -0.1, 0.52), mats["orange"], mats, cols["actors"], attacker, is_attacker=True)
+    create_signboard("Attacker_Sign", "SILENT PROBER", 2.1, (0.0, -0.25, 2.75), mats["white"], mats["ink"], mats["orange"], cols["actors"], parent=attacker, text_size=0.22)
+
+    # 2. SOC_Analyst_Station (5.2, -5.4)
+    soc = create_box("SOC_Analyst_Station", (2.7, 1.8, 0.16), (5.2, -5.4, 0.2), mats["curb"], cols["actors"], bevel=0.03)
+    create_box("SOC_Wall", (2.4, 0.55, 2.2), (0.0, -0.58, 1.15), mats["plaster"], cols["actors"], bevel=0.03, parent=soc)
+    create_awning("SOC_Awning", 2.3, 0.72, (0.0, -0.05, 2.15), mats["sky_blue"], mats["white"], cols["actors"], parent=soc)
+    create_box("SOC_Monitor", (1.45, 0.08, 0.75), (0.0, 0.48, 1.25), mats["iron"], cols["actors"], bevel=0.02, parent=soc)
+    soc_screen = create_box("SOC_Alert_Screen", (1.32, 0.04, 0.62), (0.0, 0.43, 1.25), mats["coral"], cols["actors"], bevel=0.01, parent=soc)
+    soc_screen.scale = (0.001, 0.001, 0.001)
+    create_character("SOC_Analyst", (0.0, -0.1, 0.52), mats["sky_blue"], mats, cols["actors"], soc)
+    create_signboard("SOC_Sign", "SOC ANALYST", 2.1, (0.0, -0.25, 2.75), mats["white"], mats["ink"], mats["sky_blue"], cols["actors"], parent=soc, text_size=0.23)
+
+    # 3. API_Backend_Hall (0.0, 0.0)
+    api = create_box("API_Backend_Hall", (2.5, 1.8, 2.6), (0.0, 0.0, 1.48), mats["plaster"], cols["core"], bevel=0.05)
+    create_box("API_Base", (2.7, 2.0, 0.25), (0.0, 0.0, -1.2), mats["brick"], cols["core"], bevel=0.03, parent=api)
+    create_cylinder("API_Roof", 1.9, 0.8, (0.0, 0.0, 1.72), mats["roof"], cols["core"], vertices=4, parent=api, rotation=(0.0, 0.0, math.radians(45)), radius2=1.25)
+    create_awning("API_Awning", 2.2, 0.6, (0.0, -1.05, 0.45), mats["royal_blue"], mats["white"], cols["core"], parent=api)
+    create_signboard("API_Sign", "API BACKEND", 2.2, (0.0, -0.95, 2.25), mats["white"], mats["ink"], mats["royal_blue"], cols["core"], parent=api, text_size=0.24)
+
+    # 4. Log_Collector_Engine (4.8, 0.0) — Image-2 mechanical engine block
+    collector = create_box("Log_Collector_Engine", (2.1, 1.55, 2.4), (4.8, 0.0, 1.38), mats["aluminum"], cols["siem"], bevel=0.05)
+    create_box("Collector_Cover", (2.2, 1.65, 0.28), (0.0, 0.0, 1.24), mats["iron"], cols["siem"], bevel=0.04, parent=collector)
+    create_box("Collector_Sump", (2.22, 1.68, 0.22), (0.0, 0.0, -1.14), mats["cyan"], cols["siem"], bevel=0.03, parent=collector)
+    for idx, rx in enumerate((-0.7, -0.23, 0.23, 0.7)):
+        create_box(f"Collector_Rib_{idx}", (0.14, 1.6, 1.6), (rx, 0.0, -0.04), mats["aluminum"], cols["siem"], bevel=0.02, parent=collector)
+    create_copper_manifold("Collector_Pipe", [(-0.85, -0.85, 0.6), (0.85, -0.85, 0.6), (0.85, -0.85, -0.35)], 0.048, mats["copper"], mats["brass"], cols["siem"], parent=collector)
+    collector_ring = create_ring("Collector_Pulse_Ring", 1.35, 0.05, (0.0, 0.0, 0.35), mats["cyan"], cols["siem"], segments=24, parent=collector)
+    create_signboard("Collector_Sign", "LOG COLLECTOR", 2.3, (0.0, -0.82, 1.92), mats["white"], mats["ink"], mats["cyan"], cols["siem"], parent=collector, text_size=0.22)
+
+    # 5. SIEM_Alert_Tower (2.8, 3.2) — tall beacon tower
+    tower = create_cylinder("SIEM_Alert_Tower", 0.95, 3.6, (2.8, 3.2, 1.95), mats["plaster"], cols["siem"], vertices=12, bevel=0.04, radius2=0.72)
+    create_box("Tower_Base", (2.2, 2.2, 0.35), (0.0, 0.0, -1.68), mats["brick"], cols["siem"], bevel=0.03, parent=tower)
+    siren_light = create_sphere("SIEM_Siren_Beacon", 0.62, (0.0, 0.0, 2.2), mats["coral"], cols["siem"], parent=tower)
+    create_ring("SIEM_Siren_Halo", 0.95, 0.055, (0.0, 0.0, 0.0), mats["yellow"], cols["siem"], segments=24, parent=siren_light)
+    siren_light.scale = (0.001, 0.001, 0.001)
+    create_signboard("SIEM_Sign", "SIEM SIREN", 2.1, (0.0, -1.05, 1.35), mats["white"], mats["ink"], mats["purple"], cols["siem"], parent=tower, text_size=0.23)
+
+    # 6. Audit_Ledger_Archive (5.4, 5.2)
+    ledger = create_box("Audit_Ledger_Archive", (2.3, 1.7, 2.4), (5.4, 5.2, 1.38), mats["brick"], cols["siem"], bevel=0.04)
+    drawer = create_box("Log_Drawer_Clean", (1.6, 0.55, 0.65), (0.0, -0.82, -0.35), mats["emerald"], cols["siem"], bevel=0.02, parent=ledger)
+    create_signboard("Ledger_Sign", "AUDIT LEDGER", 2.25, (0.0, -0.92, 1.55), mats["white"], mats["ink"], mats["emerald"], cols["siem"], parent=ledger, text_size=0.22)
+
+    # 7. Sensitive_Vault (-1.0, 6.2)
+    vault = create_cylinder("Sensitive_Vault", 1.55, 2.5, (-1.0, 6.2, 1.48), mats["aluminum"], cols["core"], vertices=16, bevel=0.04)
+    create_sphere("Vault_Dome", 1.52, (0.0, 0.0, 1.25), mats["roof"], cols["core"], parent=vault, scale=(1.0, 1.0, 0.45))
+    create_signboard("Vault_Sign", "DATA VAULT", 2.2, (0.0, -1.62, 2.02), mats["white"], mats["ink"], mats["royal_blue"], cols["core"], parent=vault, text_size=0.24)
+
+    # 8. Silent_Probe_Packet & 9. Incident_Response_Gate
+    probe = create_cylinder("Silent_Probe_Packet", 0.34, 0.52, (-5.4, -4.2, 1.15), mats["orange"], cols["tokens"], vertices=8, bevel=0.03)
+    create_ring("Probe_Ring", 0.48, 0.028, (0.0, 0.0, 0.0), mats["brass"], cols["tokens"], segments=18, parent=probe)
+
+    gate = create_box("Incident_Response_Gate", (3.2, 0.2, 1.85), (-1.8, -2.5, 1.1), mats["purple"], cols["core"], bevel=0.02)
+    create_text_mesh("Gate_Block_Text", "SOAR BLOCKED", 0.28, (0.0, -0.14, 0.0), mats["white"], cols["core"], parent=gate, rotation=(math.radians(90), 0.0, 0.0))
+    gate.scale = (0.001, 0.001, 0.001)
+
+    return {
+        "soc_screen": soc_screen,
+        "collector_ring": collector_ring,
+        "siren_light": siren_light,
+        "drawer": drawer,
+        "probe": probe,
+        "gate": gate,
+    }
+
+
+def setup_world_and_camera(col) -> None:
+    scene = bpy.context.scene
+    world = bpy.data.worlds.new("OWASP_Logging_World")
+    scene.world = world
+    if getattr(world, "node_tree", None) is None and hasattr(world, "use_nodes"):
+        world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = PALETTE["sky_bg"]
+        bg.inputs["Strength"].default_value = 1.25
+    sun = bpy.data.lights.new(name="Sun_Key", type="SUN")
+    sun.energy = 2.5
+    sun.color = (1.0, 0.97, 0.92)
+    sun_obj = bpy.data.objects.new("Sun_Key", sun)
+    link_to_collection(sun_obj, col)
+    sun_obj.rotation_euler = (math.radians(46.0), math.radians(18.0), math.radians(28.0))
+    fill = bpy.data.lights.new(name="Sky_Fill", type="AREA")
+    fill.energy = 160.0
+    fill.size = 18.0
+    fill.color = (0.86, 0.94, 1.0)
+    fill_obj = bpy.data.objects.new("Sky_Fill", fill)
+    link_to_collection(fill_obj, col)
+    fill_obj.location = (0.0, 2.0, 14.0)
+    cam_data = bpy.data.cameras.new("Main_Camera")
+    cam_data.lens = 32.0
+    cam_obj = bpy.data.objects.new("Main_Camera", cam_data)
+    link_to_collection(cam_obj, col)
+    cam_obj.location = (0.0, -18.8, 11.6)
+    cam_obj.rotation_euler = (Vector((0.0, 0.2, 1.0)) - cam_obj.location).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam_obj
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.fps = FPS
+    scene.frame_start = 1
+    scene.frame_end = 980
+
+
+def get_action_fcurves(action, anim_data):
+    if hasattr(action, "fcurves"):
+        return action.fcurves
+    if anim_utils is not None and getattr(anim_data, "action_slot", None) is not None:
+        cb = anim_utils.action_get_channelbag_for_slot(action, anim_data.action_slot)
+        if cb is not None:
+            return cb.fcurves
+    return []
+
+
+class ClipRecorder:
+    def __init__(self, clip_name: str, start_frame: int, end_frame: int) -> None:
+        self.clip_name = clip_name
+        self.start_frame = start_frame
+        self.end_frame = end_frame
+        self._actions: Dict[bpy.types.Object, bpy.types.Action] = {}
+
+    def _ensure_action(self, obj) -> None:
+        ad = obj.animation_data or obj.animation_data_create()
+        if obj not in self._actions:
+            act = bpy.data.actions.new(name=f"{obj.name}__{self.clip_name}")
+            ad.action = act
+            if hasattr(act, "slots"):
+                slot = act.slots.new(id_type="OBJECT", name=obj.name)
+                ad.action_slot = slot
+            self._actions[obj] = act
+        else:
+            ad.action = self._actions[obj]
+            if hasattr(ad.action, "slots") and ad.action.slots:
+                ad.action_slot = ad.action.slots[0]
+
+    def key(self, obj, frame_offset: int, location=None, rotation=None, scale=None) -> None:
+        frame = self.start_frame + frame_offset
+        self._ensure_action(obj)
+        if location is not None:
+            obj.location = location
+            obj.keyframe_insert(data_path="location", frame=frame)
+        if rotation is not None:
+            obj.rotation_euler = rotation
+            obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+        if scale is not None:
+            obj.scale = scale
+            obj.keyframe_insert(data_path="scale", frame=frame)
+
+    def finalize(self) -> None:
+        for obj, act in self._actions.items():
+            ad = obj.animation_data
+            for fc in get_action_fcurves(act, ad):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = "AUTO_CLAMPED"
+                    kp.handle_right_type = "AUTO_CLAMPED"
+            track = ad.nla_tracks.new()
+            track.name = self.clip_name
+            strip = track.strips.new(self.clip_name, self.start_frame, act)
+            strip.action_frame_start = self.start_frame
+            strip.action_frame_end = self.end_frame
+            strip.extrapolation = "NOTHING"
+            ad.action = None
+
+
+def reset_baseline(rec: ClipRecorder, actors: Dict[str, bpy.types.Object], f: int = 0) -> None:
+    tiny = (0.001, 0.001, 0.001)
+    one = (1.0, 1.0, 1.0)
+    rec.key(actors["soc_screen"], f, scale=tiny)
+    rec.key(actors["collector_ring"], f, scale=one, rotation=(0.0, 0.0, 0.0))
+    rec.key(actors["siren_light"], f, scale=tiny, rotation=(0.0, 0.0, 0.0))
+    rec.key(actors["drawer"], f, location=(0.0, -0.82, -0.35))
+    rec.key(actors["probe"], f, location=(-5.4, -4.2, 1.15), scale=one)
+    rec.key(actors["gate"], f, scale=tiny)
+
+
+def animate_all(actors: Dict[str, bpy.types.Object]) -> None:
+    # 1. Normal_Audited_Activity
+    r1 = ClipRecorder("Normal_Audited_Activity", 1, 180)
+    reset_baseline(r1, actors, 0)
+    p = actors["probe"]
+    r1.key(p, 0, location=(0.0, -3.5, 1.15))
+    r1.key(p, 55, location=(0.0, 0.0, 1.25))
+    r1.key(p, 110, location=(4.8, 0.0, 1.25))
+    r1.key(actors["collector_ring"], 95, rotation=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0))
+    r1.key(actors["collector_ring"], 135, rotation=(0.0, 0.0, math.tau), scale=(1.2, 1.2, 1.2))
+    r1.key(actors["drawer"], 125, location=(0.0, -0.82, -0.35))
+    r1.key(actors["drawer"], 155, location=(0.0, -1.35, -0.35))
+    r1.key(actors["drawer"], 179, location=(0.0, -0.82, -0.35))
+    r1.finalize()
+
+    # 2. Silent_Intrusion_Probes
+    r2 = ClipRecorder("Silent_Intrusion_Probes", 201, 380)
+    reset_baseline(r2, actors, 0)
+    r2.key(actors["collector_ring"], 0, scale=(0.001, 0.001, 0.001))
+    p = actors["probe"]
+    for off, loc in [(0, (-5.4, -4.2, 1.15)), (45, (0.0, -0.4, 1.25)), (80, (-5.4, -4.2, 1.15)), (120, (0.0, -0.4, 1.25)), (165, (0.0, 1.8, 1.25))]:
+        r2.key(p, off, location=loc)
+    r2.finalize()
+
+    # 3. Undetected_Vault_Breach
+    r3 = ClipRecorder("Undetected_Vault_Breach", 401, 580)
+    reset_baseline(r3, actors, 0)
+    r3.key(actors["collector_ring"], 0, scale=(0.001, 0.001, 0.001))
+    p = actors["probe"]
+    r3.key(p, 0, location=(0.0, 1.8, 1.25))
+    r3.key(p, 65, location=(-1.0, 5.0, 1.25), scale=(1.2, 1.2, 1.2))
+    r3.key(p, 155, location=(-5.4, -4.2, 1.15))
+    r3.finalize()
+
+    # 4. SIEM_Alerting_Fix
+    r4 = ClipRecorder("SIEM_Alerting_Fix", 601, 780)
+    reset_baseline(r4, actors, 0)
+    r4.key(actors["collector_ring"], 10, scale=(0.001, 0.001, 0.001))
+    r4.key(actors["collector_ring"], 75, scale=(1.2, 1.2, 1.2), rotation=(0.0, 0.0, math.tau))
+    r4.key(actors["siren_light"], 65, scale=(0.001, 0.001, 0.001))
+    r4.key(actors["siren_light"], 120, scale=(1.1, 1.1, 1.1), rotation=(0.0, 0.0, math.pi))
+    r4.key(actors["soc_screen"], 95, scale=(0.001, 0.001, 0.001))
+    r4.key(actors["soc_screen"], 145, scale=(1.0, 1.0, 1.0))
+    r4.finalize()
+
+    # 5. Verified_Active_Detection
+    r5 = ClipRecorder("Verified_Active_Detection", 801, 980)
+    reset_baseline(r5, actors, 0)
+    p = actors["probe"]
+    r5.key(p, 0, location=(-5.4, -4.2, 1.15))
+    r5.key(p, 48, location=(-1.8, -2.5, 1.15))
+    r5.key(actors["siren_light"], 45, scale=(0.001, 0.001, 0.001))
+    r5.key(actors["siren_light"], 85, scale=(1.25, 1.25, 1.25), rotation=(0.0, 0.0, math.tau))
+    r5.key(actors["soc_screen"], 55, scale=(1.0, 1.0, 1.0))
+    r5.key(actors["gate"], 50, scale=(0.001, 0.001, 0.001))
+    r5.key(actors["gate"], 80, scale=(1.05, 1.05, 1.05))
+    r5.key(p, 115, location=(-5.4, -4.2, 1.15), scale=(0.6, 0.6, 0.6))
+    r5.finalize()
+
+
+def add_timeline_markers() -> None:
+    scene = bpy.context.scene
+    scene.timeline_markers.clear()
+    for frame, label in TIMELINE_MARKERS:
+        scene.timeline_markers.new(name=label, frame=frame)
+
+
+def get_project_root() -> Path:
+    if "__file__" in globals():
+        candidate = Path(__file__).resolve()
+        if candidate.is_file():
+            return candidate.parent.parent.parent
+    return Path(r"d:\animation\owasp-3d-explorer")
+
+
+def build_scene() -> Path:
+    clear_scene()
+    cols = {
+        "stage": get_or_create_collection("01_Stage"),
+        "actors": get_or_create_collection("02_Prober_And_SOC"),
+        "core": get_or_create_collection("03_API_And_Vault"),
+        "siem": get_or_create_collection("04_Logging_And_SIEM"),
+        "tokens": get_or_create_collection("05_Probes"),
+        "studio": get_or_create_collection("06_Camera_And_World"),
+    }
+    mats = build_materials()
+    build_stage(mats, cols["stage"])
+    actors = build_scene_objects(mats, cols)
+    setup_world_and_camera(cols["studio"])
+    animate_all(actors)
+    add_timeline_markers()
+    bpy.context.scene.frame_set(1)
+
+    root = get_project_root()
+    blend_path = root / "blender" / "projects" / "logging_alerting_failures.blend"
+    blend_path.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+    print(f"[OWASP-3D] Saved Logging & Alerting project: {blend_path}")
+    return blend_path
+
+
+def parse_export_arg() -> Optional[str]:
+    if "--" not in sys.argv:
+        return None
+    extra = sys.argv[sys.argv.index("--") + 1 :]
+    if "--export-glb" in extra:
+        idx = extra.index("--export-glb")
+        if idx + 1 < len(extra):
+            return extra[idx + 1]
+    return None
+
+
+if __name__ == "__main__":
+    build_scene()
+    glb_out = parse_export_arg()
+    if glb_out:
+        out_path = Path(glb_out).resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.export_scene.gltf(
+            filepath=str(out_path),
+            export_format="GLB",
+            export_animations=True,
+            export_animation_mode="NLA_TRACKS",
+            export_merge_animation="NLA_TRACK",
+            export_anim_slide_to_zero=True,
+            export_materials="EXPORT",
+            export_cameras=True,
+            export_apply=True,
+        )
+        print(f"[OWASP-3D] Exported Logging & Alerting GLB: {out_path}")
