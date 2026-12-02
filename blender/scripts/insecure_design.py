@@ -679,6 +679,12 @@ def build_scene() -> Path:
     bpy.context.scene.frame_set(1)
 
     root = get_project_root()
+    import sys as _sys
+    _sdir = str(Path(__file__).resolve().parent)
+    if _sdir not in _sys.path:
+        _sys.path.insert(0, _sdir)
+    from lively_decorator import decorate_lively_diorama
+    decorate_lively_diorama()
     blend_path = root / "blender" / "projects" / "insecure_design.blend"
     blend_path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))

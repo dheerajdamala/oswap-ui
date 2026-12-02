@@ -559,6 +559,12 @@ def build_scene() -> Path:
     add_timeline_markers()
     bpy.context.scene.frame_set(1)
     root = Path(r"d:\animation\owasp-3d-explorer")
+    import sys as _sys
+    _sdir = str(Path(__file__).resolve().parent)
+    if _sdir not in _sys.path:
+        _sys.path.insert(0, _sdir)
+    from lively_decorator import decorate_lively_diorama
+    decorate_lively_diorama()
     bp = root / "blender" / "projects" / "xss.blend"
     bp.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(bp))

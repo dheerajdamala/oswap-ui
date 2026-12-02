@@ -9,6 +9,7 @@ import type { GLBDiagnostics, LoadedGLBAsset } from '../../engine/GLBLoader';
 import type { ObjectInteractionManager } from '../../engine/ObjectInteraction';
 import type { CameraPreset, InSceneHotspotSpec, SceneObjectMetadata } from '../../modules/types';
 import { InSceneHotspots } from './InSceneHotspots';
+import { LivelyEffects } from './LivelyEffects';
 
 interface SceneContentProps {
   loadedAsset: LoadedGLBAsset | null;
@@ -18,6 +19,7 @@ interface SceneContentProps {
   focusObjectTarget: SceneObjectMetadata | null;
   hotspots: InSceneHotspotSpec[];
   showHotspots: boolean;
+  twilightMode: boolean;
   activeActionId: string | null;
   onTriggerAction: (actionId: string) => void;
   onStepCode: () => void;
@@ -33,6 +35,7 @@ function SceneContent({
   focusObjectTarget,
   hotspots,
   showHotspots,
+  twilightMode,
   activeActionId,
   onTriggerAction,
   onStepCode,
@@ -86,16 +89,18 @@ function SceneContent({
 
   return (
     <>
-      {/* Bright Studio Diorama Sky & High-Contrast Lighting */}
-      <color attach="background" args={['#E6F0FF']} />
-      <fog attach="fog" args={['#E6F0FF', 34, 72]} />
+      {/* Studio Diorama Sky & Contrast Lighting (Day / Twilight Streetlight Mode) */}
+      <color attach="background" args={[twilightMode ? '#1A2642' : '#DCE9FA']} />
+      <fog attach="fog" args={[twilightMode ? '#1A2642' : '#DCE9FA', 34, 72]} />
 
-      <hemisphereLight args={['#ffffff', '#8fa3bf', 0.52]} />
-      <ambientLight intensity={0.18} color="#fffcf5" />
+      <hemisphereLight
+        args={[twilightMode ? '#6085c9' : '#ffffff', twilightMode ? '#222b42' : '#8fa3bf', twilightMode ? 0.24 : 0.50]}
+      />
+      <ambientLight intensity={twilightMode ? 0.12 : 0.18} color={twilightMode ? '#93c5fd' : '#fffcf5'} />
       <directionalLight
         position={[-9, 15, 12]}
-        intensity={1.55}
-        color="#fff8ea"
+        intensity={twilightMode ? 0.52 : 1.50}
+        color={twilightMode ? '#a5c4ff' : '#fff8ea'}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -106,7 +111,11 @@ function SceneContent({
         shadow-camera-top={14}
         shadow-camera-bottom={-14}
       />
-      <directionalLight position={[11, 8, -11]} intensity={0.48} color="#7dd3fc" />
+      <directionalLight
+        position={[11, 8, -11]}
+        intensity={twilightMode ? 0.42 : 0.48}
+        color={twilightMode ? '#38bdf8' : '#7dd3fc'}
+      />
 
       <OrbitControls
         ref={controlsRef}
@@ -127,6 +136,7 @@ function SceneContent({
             onPointerMove={handlePointerMove}
             onPointerOut={handlePointerOut}
           />
+          <LivelyEffects sceneRoot={loadedAsset.scene} twilightMode={twilightMode} />
           {showHotspots && hotspots.length > 0 && (
             <InSceneHotspots
               hotspots={hotspots}
@@ -195,15 +205,20 @@ export function SceneViewer({
   onReloadPublic,
 }: SceneViewerProps) {
   const [showHotspots, setShowHotspots] = useState(true);
+  const [twilightMode, setTwilightMode] = useState(false);
 
   return (
-    <div className="relative h-full min-h-[340px] w-full overflow-hidden rounded-2xl border border-[#dbe7f7] bg-[#EEF5FF] shadow-sm">
+    <div
+      className={`relative h-full min-h-[340px] w-full overflow-hidden rounded-2xl border shadow-sm transition-colors ${
+        twilightMode ? 'border-[#2d3e66] bg-[#1A2642]' : 'border-[#dbe7f7] bg-[#EEF5FF]'
+      }`}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
         camera={{ position: [0, 10.8, 17.8], fov: 42, near: 0.1, far: 120 }}
         onPointerMissed={() => onSelectObject(null)}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.92 }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: twilightMode ? 1.05 : 0.92 }}
       >
         <SceneContent
           loadedAsset={loadedAsset}
@@ -213,6 +228,7 @@ export function SceneViewer({
           focusObjectTarget={focusObjectTarget}
           hotspots={hotspots}
           showHotspots={showHotspots}
+          twilightMode={twilightMode}
           activeActionId={activeActionId}
           onTriggerAction={onTriggerAction}
           onStepCode={onStepCode}
@@ -221,7 +237,7 @@ export function SceneViewer({
         />
       </Canvas>
 
-      {/* Camera Presets & 3D Buttons Toggle */}
+      {/* Camera Presets, Twilight Lights & 3D Buttons Toggle */}
       <div className="pointer-events-auto absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
         {cameraPresets.map((preset) => {
           const isActive = preset.id === activePreset.id;
@@ -240,6 +256,17 @@ export function SceneViewer({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setTwilightMode((v) => !v)}
+          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-sm transition ${
+            twilightMode
+              ? 'border-amber-400/70 bg-amber-400/20 text-amber-200'
+              : 'border-[#dbe7f7] bg-[#FFFDF7]/95 text-amber-700 hover:border-amber-400'
+          }`}
+        >
+          {twilightMode ? 'Twilight Glow: On' : 'Daylight / Streetlights'}
+        </button>
         {hotspots.length > 0 && (
           <button
             type="button"

@@ -470,6 +470,12 @@ def build_scene():
     for f, l in TIMELINE_MARKERS:
         sc.timeline_markers.new(name=l, frame=f)
     sc.frame_set(1)
+    import sys as _sys
+    _sdir = str(Path(__file__).resolve().parent)
+    if _sdir not in _sys.path:
+        _sys.path.insert(0, _sdir)
+    from lively_decorator import decorate_lively_diorama
+    decorate_lively_diorama()
     bp = Path(r"d:\animation\owasp-3d-explorer\blender\projects\csrf.blend")
     bp.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(bp))
